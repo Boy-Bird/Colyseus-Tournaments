@@ -43,10 +43,21 @@ export class tournamentSingletonClass {
   public addLobbyRoomData(key: string, value: any): void {
     this.lobbys.set(key + "_", value);
     console.log("Lobby room saved successfully key-> ", key);
-    console.log("lobby map", this.lobbys);
+    console.log("lobby map:");
+    this.printLobby();
+  }
+
+  public printLobby(){
+    for(const [key, roomId] of this.lobbys.entries()){
+      console.log(`${key} - ${roomId.roomId}`)
+    }
   }
 
   public checkIfRoomCreated(key: string): boolean {
+    console.log("_rooms ceated for tournaments")
+    for(const [keyRoom, value] of this._roomsCreatedForTournament){
+      console.log("key", keyRoom, ": ", value);
+    }
     for (const [keyOfRooms, value] of this._roomsCreatedForTournament) {
       if (keyOfRooms.startsWith(key)) {
         console.log("this room already created");
@@ -156,6 +167,7 @@ export class tournamentSingletonClass {
     }
   }
   public arrangeRoom(value: any, t_id: string, tournamentStartTime: any): void {
+    console.log("arranging room of ", t_id, tournamentStartTime);
     var round = this.getRound(t_id);
     console.log(value.length, " user length & round ", round);
     if (value.length == 1) {
@@ -181,8 +193,8 @@ export class tournamentSingletonClass {
       }
 
       var roomNameString = t_id + "_" + round;
-      console.log("value -> ", value);
-      var playerPerRoom = 4;
+      // console.log("value -> ", value);
+      var playerPerRoom = 2;
       var minPlayerPerRoom = 2;
       var totalRooms = Math.floor(value.length / playerPerRoom);
       var extraPlayer = value.length % playerPerRoom;
@@ -248,7 +260,7 @@ export class tournamentSingletonClass {
         });
       }
       console.log("roomsCreated -> ", roomsCreated);
-      if (!lastRound) this.timerForGameStartLobby(t_id, round, countRoom);
+      // if (!lastRound) this.timerForGameStartLobby(t_id, round, countRoom);
       this._roomsCreatedForTournament.set(roomNameString + "_", roomsCreated);
       if (round > 1) {
         setTimeout(() => {
@@ -344,6 +356,7 @@ export class tournamentSingletonClass {
   }
   public setRound(key: string, value: number): void {
     this._round.set(key + "_", value);
+    console.log(this._round);
   }
   public getRound(t_id: string): number {
     let round: number;
@@ -360,6 +373,7 @@ export class tournamentSingletonClass {
   public getRoomDataFirstRound(userId: string, roomKey: string): any {
     var roomId: string = "";
     let playerCount: number = 0;
+    console.log("[handler] getroomData", userId, roomKey);
     for (const [key, value] of this._roomsCreatedForTournament) {
       console.log(key + " = " + JSON.stringify(value));
       if (key.startsWith(roomKey + "_")) {
@@ -372,7 +386,7 @@ export class tournamentSingletonClass {
       }
     }
     for (const [key, value] of this._roomsCreatedForTournament) {
-      console.log(key + " = " + value);
+      console.log(key + " = " +  JSON.stringify(value));
       if (key.startsWith(roomKey + "_")) {
         for (let i = 0; i < value.length; i++) {
           console.log(value[i].roomID + " = " + roomId);

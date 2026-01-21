@@ -1,0 +1,50 @@
+{
+  "u1": {
+    "name": "Arnav",
+    "rating": 1200,
+    "avatar": "knight",
+    "online": true
+  },
+  "u2": {
+    "name": "Rohit",
+    "rating": 1150,
+    "avatar": "wizard",
+    "online": true
+  },
+  "u3": {
+    "name": "Neha",
+    "rating": 1300,
+    "avatar": "archer",
+    "online": true
+  },
+  "u4": {
+    "name": "Simran",
+    "rating": 1100,
+    "avatar": "rogue",
+    "online": true
+  },
+  "u5": {
+    "name": "Aman",
+    "rating": 1250,
+    "avatar": "paladin",
+    "online": true
+  },
+  "u6": {
+    "name": "Kunal",
+    "rating": 1180,
+    "avatar": "mage",
+    "online": true
+  },
+  "u7": {
+    "name": "Pooja",
+    "rating": 1220,
+    "avatar": "druid",
+    "online": true
+  },
+  "u8": {
+    "name": "Sahil",
+    "rating": 1170,
+    "avatar": "warrior",
+    "online": true
+  }
+}

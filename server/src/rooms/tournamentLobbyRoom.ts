@@ -9,6 +9,8 @@ import { tournamentSingletonClass } from "../tournamentHandler";
 // import { MapSchema } from "@colyseus/schema";
 //import { SingletonClass } from "./GamePlay/tournamentHandler";
 const schema = require("@colyseus/schema");
+import fs from "fs";
+import path from "path";
 const { defineTypes, Schema } = schema;
 
 // export class Player extends Schema {
@@ -75,6 +77,7 @@ export class TournamentLobbyRoom extends Room {
   playersInGame = {};
   maxWaitingTime = 15 * 1000;
 
+  registeredPlayers: any;
   /**
    * after this time, try to fit this client with a not-so-compatible group
    */
@@ -127,8 +130,9 @@ export class TournamentLobbyRoom extends Room {
   tournamentHandler: tournamentSingletonClass;
   tournamentStartTime: any;
   //roomCreated = [];
-  round: number;
-  onCreate(options) {
+  round: number = 1;
+  onCreate(options: any) {
+    console.log("Lobby created", options);
     this.tournamentHandler = tournamentSingletonClass.getInstance();
     this.roomId = options.t_id + "_" + this.roomId;
     this.tournamentHandler.addLobbyRoomData(this.roomId, this);
@@ -192,9 +196,63 @@ export class TournamentLobbyRoom extends Room {
   //     console.log("Error in onJoin >>>>", e);
   //   }
   // }
-  async onJoin(client) {
-    console.log("client joined", client);
+  async onJoin(client: Client, options: any) {
+    console.log("client joined", client.sessionId, options);
+    try{
+      var arrangeRoomCreated = this.tournamentHandler.checkIfRoomCreated(options.t_id + "_");
+      if(arrangeRoomCreated){
+        let dataString = {
+          tId: options.t_id,
+        }
+        this.tournamentStartTime = new Date();
+        // Get registered user from db. 
+        // Here, its a json file. 
+        const userData = this.loadRegisteredPlayers();
+        // console.log("userData", userData);
+
+        this.tournamentHandler.arrangeRoom(userData, options.t_id, this.tournamentStartTime);
+
+        let roomtojoin = this.tournamentHandler.getRoomDataFirstRound(
+          options.userId, 
+          options.t_id + "_" + this.round,
+        )
+
+        console.log("[LobbyRoom] roomToJoin -> ", roomtojoin);
+        client.send("waitingForPlayers", {
+          sessionId: client.sessionId, 
+          roomId: roomtojoin.roomId,
+        })
+      }
+      else {
+        console.log('fetch room');
+        this.round = 1;
+         let roomtojoin = this.tournamentHandler.getRoomDataFirstRound(
+            options.userId,
+            options.t_id + "_" + this.round,
+          );
+          client.send("waitingForPlayers", {
+            sessionId: client.id,
+            roomId: roomtojoin.roomId,
+          });
+      }
+    }
+    catch(e){
+
+    }
   }
+
+  loadRegisteredPlayers() {
+    const data = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "players.json"), "utf8"));
+    
+    this.registeredPlayers = Object.entries(data).map(([userId, playerData]: [string, any]) => ({
+      userId,
+      ...playerData
+    }));
+
+    console.log(`[HANDLER] Loaded ${this.registeredPlayers.length} registered players`);
+    return this.registeredPlayers;
+  }
+
 
   onLeave(client: Client) {}
 

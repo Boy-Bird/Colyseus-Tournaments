@@ -11,6 +11,7 @@ import { Part2Room } from "./rooms/Part2Room";
 import { Part3Room } from "./rooms/Part3Room";
 import { Part4Room } from "./rooms/Part4Room";
 import { TournamentLobbyRoom } from "./rooms/tournamentLobbyRoom";
+import { TournamentGameRoom } from "./rooms/tournamentGameRoom";
 
 let gameServerRef: Server;
 let latencySimulationMs: number = 0;
@@ -29,6 +30,7 @@ export default config({
     gameServer.define("part3_room", Part3Room);
     gameServer.define("part4_room", Part4Room);
     gameServer.define("tournamentLobby", TournamentLobbyRoom);
+    gameServer.define("tournamentGameRoom", TournamentGameRoom)
 
     //
     // keep gameServer reference, so we can
