@@ -230,6 +230,7 @@ export class TournamentLobbyRoom extends Room {
             options.userId,
             options.t_id + "_" + this.round,
           );
+          console.log("[GameLobby] sending waitingForPlayers evenet")
           client.send("waitingForPlayers", {
             sessionId: client.id,
             roomId: roomtojoin.roomId,

@@ -21,7 +21,8 @@ export class TournamentGameRoom extends Room<TournamentGameState> {
 
     onCreate(options: any){
         console.log("[TournamentGameRoom] tournament game room created", options);
-        
+        console.log("[Gmae Room] ROom Created");
+        console.log("Colyseus roomId: ", this.roomId);
         // Initialize state
         this.setState(new TournamentGameState());
         this.state.roomId = options.roomId || this.roomId;
@@ -31,7 +32,7 @@ export class TournamentGameRoom extends Room<TournamentGameState> {
 
     onJoin(client: Client, options: any){
         console.log("[TournamentGameRoom]", client.sessionId, "joined with options:", options);
-        
+        console.log("gameRoom ID", this.roomId);
         // Create new player
         const player = new Player();
         player.userId = options.userId || client.sessionId;
@@ -43,6 +44,7 @@ export class TournamentGameRoom extends Room<TournamentGameState> {
         this.state.players.set(client.sessionId, player);
         this.state.playerCount++;
         
+        console.log("[GameRoom] PlayerCount: ",  this.state.playerCount);
         console.log("[TournamentGameRoom] Player added:", {
             sessionId: client.sessionId,
             userId: player.userId,
@@ -154,6 +156,6 @@ export class TournamentGameRoom extends Room<TournamentGameState> {
     }
 
     onDispose() {
-        console.log("[TournamentGameRoom] Room disposed");
+        console.log("[TournamentGameRoom] Room disposed", this.roomId);
     }
 }
