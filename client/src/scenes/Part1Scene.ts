@@ -17,6 +17,7 @@ import type { MyRoomState } from "../../../server/src/rooms/Part1Room";
 export class Part1Scene extends Phaser.Scene {
   room: Room<MyRoomState>;
   playerEntities: { [sessionId: string]: any } = {};
+  isConnectedToGameRoom: boolean = false;
 
   debugFPS: Phaser.GameObjects.Text;
   userId: string;
@@ -57,7 +58,7 @@ export class Part1Scene extends Phaser.Scene {
       const entity = this.physics.add.image(player.x, player.y, "ship_0001");
       const userName = this.add.text(player.x, player.y + 100, `${player.name}`).setOrigin(0.5);
 
-      this.playerEntities[sessionId] = { entitly: entity, userName: userName };
+      this.playerEntities[sessionId] = { entity: entity, userName: userName };
 
       // listening for server updates
       $(player).onChange(() => {
@@ -97,13 +98,14 @@ export class Part1Scene extends Phaser.Scene {
 
     try {
       this.room = await client.joinOrCreate("tournamentLobby", { userId: this.userId, t_id: "WM26" });
-
+      console.log("in lobby", this.room.roomId);
       // Listen for room assignment from tournament lobby
       this.room.onMessage("waitingForPlayers", async (message) => {
         console.log("Received room assignment:", message);
 
         // Update connection status
         connectionStatusText.text = "Joining tournament room...";
+        this.isConnectedToGameRoom = false;
 
         try {
           // Leave the lobby room
@@ -114,14 +116,28 @@ export class Part1Scene extends Phaser.Scene {
             userName: this.userId,
           });
 
-          console.log("Successfully joined tournament room:", message.roomId);
+          console.log("Successfully joined game room:", message.roomId);
+          console.log("Room Id:", this.room.roomId);
           connectionStatusText.destroy();
+          this.isConnectedToGameRoom = true;
 
           // Setup room callbacks for the tournament room
           this.setupRoomCallbacks();
+
+          // Handle room disconnection
+          this.room.onLeave((code) => {
+            console.log("Left room with code:", code);
+            this.isConnectedToGameRoom = false;
+          });
+
+          this.room.onError((code, message) => {
+            console.error("Room error:", code, message);
+            this.isConnectedToGameRoom = false;
+          });
         } catch (error) {
           console.error("Failed to join tournament room:", error);
           connectionStatusText.text = "Failed to join tournament room.";
+          this.isConnectedToGameRoom = false;
         }
       });
 
@@ -134,8 +150,8 @@ export class Part1Scene extends Phaser.Scene {
   }
 
   update(time: number, delta: number): void {
-    // skip loop if not connected with room yet.
-    if (!this.room) {
+    // skip loop if not connected with room yet or not connected to game room
+    if (!this.room || !this.isConnectedToGameRoom) {
       return;
     }
 
@@ -144,7 +160,13 @@ export class Part1Scene extends Phaser.Scene {
     this.inputPayload.right = this.cursorKeys.right.isDown;
     this.inputPayload.up = this.cursorKeys.up.isDown;
     this.inputPayload.down = this.cursorKeys.down.isDown;
-    // this.room.send(0, this.inputPayload);
+    
+    try {
+      this.room.send(0, this.inputPayload);
+    } catch (error) {
+      console.warn("Failed to send input:", error);
+      this.isConnectedToGameRoom = false;
+    }
 
     this.debugFPS.text = `Frame rate: ${this.game.loop.actualFps}`;
   }

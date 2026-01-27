@@ -129,7 +129,7 @@ export class Part4Scene extends Phaser.Scene {
 
       // Listen for waitingForPlayers message
       this.room.onMessage("waitingForPlayers", (message) => {
-        console.log("Received waitingForPlayers message:", message);
+        console.log("[Part4 Scene] Received waitingForPlayers message:", message);
         this.handleWaitingForPlayers(message);
       });
 

@@ -79,21 +79,21 @@ if (latencyInput) {
         // request server to update its latency simulation
         fetch(`${BACKEND_HTTP_URL}/simulate-latency/${latencyInput.value}`);
 
-        setIntervalFetchLatencySimulation();
+        // setIntervalFetchLatencySimulation();
     };
 
-    function setIntervalFetchLatencySimulation() {
-        //
-        // Keep fetching latency simulation number from server to keep all browser tabs in sync
-        //
-        fetchLatencySimulationInterval = setInterval(() => {
-            fetch(`${BACKEND_HTTP_URL}/latency`)
-                .then((response) => response.json())
-                .then((value) => {
-                    latencyInput.value = value;
-                    latencyInput.oninput(undefined);
-                });
-        }, 1000);
-    }
-    setIntervalFetchLatencySimulation();
+    // function setIntervalFetchLatencySimulation() {
+    //     //
+    //     // Keep fetching latency simulation number from server to keep all browser tabs in sync
+    //     //
+    //     fetchLatencySimulationInterval = setInterval(() => {
+    //         fetch(`${BACKEND_HTTP_URL}/latency`)
+    //             .then((response) => response.json())
+    //             .then((value) => {
+    //                 latencyInput.value = value;
+    //                 latencyInput.oninput(undefined);
+    //             });
+    //     }, 1000);
+    // }
+    // setIntervalFetchLatencySimulation();
 }
