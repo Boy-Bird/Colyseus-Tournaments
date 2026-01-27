@@ -1,293 +1,194 @@
 import { Room, matchMaker, Client } from "colyseus";
-// import {  State} from './State';
-// import { HttpClient, HttpClientResponse } from "typed-rest-client/HttpClient";
-// import axios from "axios";
 import { Events } from "../events";
-// import { Game } from "./GamePlay/game";
-// import { IHeaders } from "typed-rest-client/Interfaces";
 import { tournamentSingletonClass } from "../tournamentHandler";
-// import { MapSchema } from "@colyseus/schema";
-//import { SingletonClass } from "./GamePlay/tournamentHandler";
-const schema = require("@colyseus/schema");
-import fs from "fs";
-import path from "path";
+import { Schema, MapSchema, type } from "@colyseus/schema";
 import axios from "axios";
-const { defineTypes, Schema } = schema;
 
-// export class Player extends Schema {
-//   players: MapSchema<Player> = new MapSchema<Player>();
-//   phase: string;
-// }
+export class LobbyClient extends Schema {
+  @type("string") userId: string;
+  @type("string") sessionId: string;
+  @type("number") joinedAt: number;
+}
 
-// export class State extends Schema {
-//   players: MapSchema<Player> = new MapSchema<Player>();
-//   phase: string;
-// }
+export class LobbyState extends Schema {
+  @type({ map: LobbyClient }) clients = new MapSchema<LobbyClient>();
+  @type("number") countdown: number = 30;
+  @type("string") phase: string = "waiting";
+}
 
-// interface MatchmakingGroup {
-//   roomId: number;
-//   clients: ClientStat[];
-//   priority?: boolean;
-//   playerCount?: number;
-//   ready?: boolean;
-//   confirmed?: number;
-//   active?: boolean;
-
-//   // cancelConfirmationTimeout?: Delayed;
-// }
-
-// interface ClientStat {
-//   client: Client;
-
-//   waitingTime: number;
-//   options?: any;
-//   group?: MatchmakingGroup;
-//   roomId: number;
-//   userID: number;
-//   confirmed?: boolean;
-//   userName: string;
-//   avatar: string;
-// }
-
-// defineTypes(State, {
-//   whatever: "string",
-// });
-
-// export interface IRequestOptions {
-//   // defaults to application/json
-//   // common versioning is application/json;version=2.1
-//   acceptHeader?: string;
-//   // since accept is defaulted, set additional headers if needed
-//   additionalHeaders?: IHeaders;
-
-//   responseProcessor?: Function;
-//   //Dates aren't automatically deserialized by JSON, this adds a date reviver to ensure they aren't just left as strings
-//   deserializeDates?: boolean;
-// }
-
-export class TournamentLobbyRoom extends Room {
-  /**
-   * after this time, create a match with a bot
-   */
-  // gameLobby = {
-  //   2: [],
-  //   3: [],
-  //   4: [],
-  // };
-  availablePlayers = [];
-  playersInGame = {};
+export class TournamentLobbyRoom extends Room<LobbyState> {
+  availablePlayers: any[] = [];
+  playersInGame: { [key: string]: any } = {};
   maxWaitingTime = 15 * 1000;
-
   registeredPlayers: any;
-  /**
-   * after this time, try to fit this client with a not-so-compatible group
-   */
   maxWaitingTimeForPriority?: number = 10 * 1000;
-
-  /**
-   * number of players on each match
-   */
   numClientsToMatch = 0;
-
-  /**
-   * Groups of players per iteration
-   */
-  matchingGroups: MatchmakingGroup[] = [];
-
-  /**
-   * If `allowUnmatchedGroups` is true, players inside an unmatched group (that
-   * did not reached `numClientsToMatch`, and `maxWaitingTime` has been
-   * reached) will be matched together. Your room should fill the remaining
-   * spots with "bots" on this case.
-   */
   allowUnmatchedGroups: boolean = true;
-  /**
-   * Evaluate groups for each client at interval
-   */
   evaluateGroupsInterval = 1000;
-
-  /**
-   * name of the room to create
-   */
-  // roomToCreate = "tournamentGameRoom";
   roomToCreate = "part1_room";
-
-  /**
-   * coin and group cache per-player
-   */
-  stats: ClientStat[] = [];
-
-  // maxClients = 100;
   playerCount: number = 0;
-
   playerBidsRecieved: number = 0;
   eventHandler: Events;
   activePlayerIndex: number = 0;
   userName: string;
-  client1: any;
-  client2: any;
-  client3: any;
-  client4: any;
-  clientArray: any;
   tournamentHandler: tournamentSingletonClass;
   tournamentStartTime: any;
-  //roomCreated = [];
   round: number = 1;
+  countdownTimer: NodeJS.Timeout;
+  lobbyStartTime: number;
 
   onCreate(options: any) {
     console.log("Lobby created", options);
+    this.setState(new LobbyState());
     this.tournamentHandler = tournamentSingletonClass.getInstance();
     this.roomId = options.t_id + "_" + this.roomId;
     this.tournamentHandler.addLobbyRoomData(this.roomId, this);
-    // this.reset();
     this.eventHandler = new Events(this);
-    // this.setEvents();
+    this.lobbyStartTime = Date.now();
     console.log("Create Tournament lobby", this.roomId);
   }
 
-  // async onJoin(client: Client, options: any) {
-  //   try {
-  //     var arrangeRoomcreated = this.tournamentHandler.checkIfRoomCreated(options.t_id + "_");
-  //     if (arrangeRoomcreated) {
-  //       let dataString = {
-  //         tId: options.t_id,
-  //       };
-
-  //       this.tournamentStartTime = new Date(options.tournamentStartTime);
-  //       //let _http: HttpClient = new HttpClient("typed-test-client-tests");
-  //       //process.env["NODE_TLS_REJECT_UNAUTHORIZED"] = 0;
-  //       let finalUrl = "https://admin.mojogos.ao:8443/admin-panel/tournament/registeredUsers/list";
-  //       await axios.post(finalUrl, dataString).then((data) => {
-  //         console.log("response-> ", data.data);
-  //         this.tournamentHandler.arrangeRoom(data.data, options.t_id, this.tournamentStartTime);
-  //         this.round = this.tournamentHandler.getRound(options.t_id);
-  //       });
-  //       if (this.round == 1) {
-  //         let roomtojoin = this.tournamentHandler.getRoomDataFirstRound(
-  //           options.userID,
-  //           options.t_id + "_" + this.round,
-  //         );
-  //         console.log("roomtojoin -> ", roomtojoin);
-  //         client.send("waitingForPlayers", {
-  //           sessionId: client.id,
-  //           roomId: roomtojoin.roomId,
-  //         });
-  //         console.log("inside onJoin  <-->");
-  //       }
-  //     } else {
-  //       this.round = this.tournamentHandler.getRound(options.t_id);
-  //       if (this.round == 1) {
-  //         let roomtojoin = this.tournamentHandler.getRoomDataFirstRound(
-  //           options.userID,
-  //           options.t_id + "_" + this.round,
-  //         );
-  //         console.log("roomtojoin -> ", roomtojoin);
-  //         client.send("waitingForPlayers", {
-  //           sessionId: client.id,
-  //           roomId: roomtojoin.roomId,
-  //         });
-  //       }
-
-  //       console.log("inside onJoin  <-->");
-  //     }
-  //     this.clients.forEach((clients, index) => {
-  //       if (clients.id == client.id) {
-  //         this.clients[index].id = options.userId;
-  //       }
-  //     });
-  //   } catch (e) {
-  //     console.log("Error in onJoin >>>>", e);
-  //   }
-  // }
   async onJoin(client: Client, options: any) {
-    console.log("[LobbyRoom]options", options);
-    console.log("client joined", client.sessionId, options);
+    console.log("[LobbyRoom] Client attempting to join:", options);
+    
     try {
-      var arrangeRoomCreated = this.tournamentHandler.checkIfRoomCreated(options.t_id + "_");
-      if (arrangeRoomCreated) {
-        let dataString = {
-          tId: options.t_id,
-        };
-        this.tournamentStartTime = new Date();
-        // Get registered user from db.
-        let finalUrl = "http://localhost:3000/registrations/" + options.t_id;
-        // Using axios to fetch data from server.
-        const response = await axios.get(finalUrl);
-        const userData = response.data;
-        // Here, its a json file.
-        // const userData = this.loadRegisteredPlayers();
-        console.log("userData", userData);
-
-        this.tournamentHandler.arrangeRoom(userData, options.t_id, this.tournamentStartTime);
-
-        // Add a small delay to ensure rooms are created and stored
-        setTimeout(() => {
-          let roomtojoin = this.tournamentHandler.getRoomDataFirstRound(
-            options.userId,
-            options.t_id + "_" + this.round,
-          );
-
-          console.log("[LobbyRoom] roomToJoin -> ", roomtojoin);
-          client.send("waitingForPlayers", {
-            sessionId: client.sessionId,
-            roomId: roomtojoin.roomId,
-          });
-        }, 1000); // 1 second delay
-      } else {
-        console.log("fetch room");
-        this.round = 1;
-
-        // Add a small delay to ensure rooms are available
-        setTimeout(() => {
-          let roomtojoin = this.tournamentHandler.getRoomDataFirstRound(
-            options.userId,
-            options.t_id + "_" + this.round,
-          );
-          console.log("[GameLobby] sending waitingForPlayers evenet");
-          client.send("waitingForPlayers", {
-            sessionId: client.id,
-            roomId: roomtojoin.roomId,
-          });
-        }, 1000); // 1 second delay
+      // Check if user is registered for this tournament
+      const isRegistered = await this.checkUserRegistration(options.userId, options.t_id);
+      
+      if (!isRegistered) {
+        console.log("[LobbyRoom] User not registered:", options.userId);
+        client.send("registrationRequired", { 
+          message: "You must be registered for this tournament" 
+        });
+        client.leave();
+        return;
       }
-    } catch (e) {}
+
+      // Add client to lobby state
+      const lobbyClient = new LobbyClient();
+      lobbyClient.userId = options.userId;
+      lobbyClient.sessionId = client.sessionId;
+      lobbyClient.joinedAt = Date.now();
+      
+      this.state.clients.set(client.sessionId, lobbyClient);
+      
+      console.log(`[LobbyRoom] User ${options.userId} joined lobby. Total clients: ${this.state.clients.size}`);
+      
+      // Broadcast player joined
+      this.broadcast("playerJoined", { 
+        userId: options.userId,
+        totalPlayers: this.state.clients.size 
+      });
+
+      // Start countdown if this is the first player
+      if (this.state.clients.size === 1 && !this.countdownTimer) {
+        this.startCountdown();
+      }
+
+    } catch (error) {
+      console.error("[LobbyRoom] Error in onJoin:", error);
+      client.send("error", { message: "Failed to join lobby" });
+      client.leave();
+    }
   }
 
-  loadRegisteredPlayers() {
-    const data = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "players.json"), "utf8"));
-
-    this.registeredPlayers = Object.entries(data).map(([userId, playerData]: [string, any]) => ({
-      userId,
-      ...playerData,
-    }));
-
-    console.log(`[HANDLER] Loaded ${this.registeredPlayers.length} registered players`);
-    return this.registeredPlayers;
+  async checkUserRegistration(userId: string, tournamentId: string): Promise<boolean> {
+    try {
+      const response = await axios.get(`http://localhost:3000/registrations/${tournamentId}`);
+      const registrations = response.data;
+      
+      // Check if userId exists in registrations
+      const isRegistered = registrations.some((reg: any) => reg.userId === userId);
+      console.log(`[LobbyRoom] Registration check for ${userId}: ${isRegistered}`);
+      
+      return isRegistered;
+    } catch (error) {
+      console.error("[LobbyRoom] Error checking registration:", error);
+      return false;
+    }
   }
 
-  onLeave(client: Client) {}
+  startCountdown() {
+    console.log("[LobbyRoom] Starting 20-second countdown");
+    this.state.countdown = 20;
+    this.state.phase = "countdown";
+    
+    this.countdownTimer = setInterval(() => {
+      this.state.countdown--;
+      
+      // Broadcast countdown update
+      this.broadcast("countdownUpdate", { countdown: this.state.countdown });
+      
+      if (this.state.countdown <= 0) {
+        this.createGameRooms();
+        clearInterval(this.countdownTimer);
+      }
+    }, 1000);
+  }
 
-  setEvents() {
-    this.onMessage("startGame", (client, message) => {
-      console.log("startGame and Go to next sscreen", message);
-      this.broadcast("startgame", { except: client });
+  async createGameRooms() {
+    console.log("[LobbyRoom] Creating game rooms for lobby clients");
+    this.state.phase = "creating_rooms";
+    
+    // Get all clients currently in lobby
+    const lobbyClients = Array.from(this.state.clients.values());
+    
+    if (lobbyClients.length === 0) {
+      console.log("[LobbyRoom] No clients in lobby to create rooms for");
+      return;
+    }
+
+    // Create rooms only for clients present in lobby
+    await this.tournamentHandler.createRoomsForLobbyClients(
+      lobbyClients.map(c => ({ userId: c.userId })),
+      "WM26",
+      new Date()
+    );
+
+    // Assign clients to their rooms
+    for (const lobbyClient of lobbyClients) {
+      const roomInfo = this.tournamentHandler.getRoomDataFirstRound(
+        lobbyClient.userId,
+        "WM26_1"
+      );
+      
+      if (roomInfo && roomInfo.roomId) {
+        // Find the actual client by sessionId
+        const client = Array.from(this.clients).find(c => c.sessionId === lobbyClient.sessionId);
+        if (client) {
+          console.log(`[LobbyRoom] Sending room assignment to ${lobbyClient.userId}: ${roomInfo.roomId}`);
+          client.send("gameStarting", { roomId: roomInfo.roomId });
+        }
+      }
+    }
+  }
+
+  onLeave(client: Client) {
+    console.log(`[LobbyRoom] Client ${client.sessionId} left lobby`);
+    
+    // Remove client from state
+    if(this.state.clients.has(client.sessionId))
+      this.state.clients.delete(client.sessionId);
+    
+    // Broadcast player left
+    this.broadcast("playerLeft", { 
+      sessionId: client.sessionId,
+      totalPlayers: this.state.clients.size 
     });
+    
+    // If no clients left, stop countdown
+    if (this.state.clients.size === 0 && this.countdownTimer) {
+      clearInterval(this.countdownTimer);
+      this.countdownTimer = null;
+      this.state.phase = "waiting";
+      this.state.countdown = 20;
+    }
   }
 
   onDispose() {
     console.log("lobby destroyed!");
-  }
-
-  reset() {
-    let state = new State();
-    this.playerCount = 0;
-    state.phase = "waiting";
-
-    this.setState(state);
+    if (this.countdownTimer) {
+      clearInterval(this.countdownTimer);
+    }
   }
 }
-// [{"tId":590,"userId":666473,"roomName":"ludofiesttourneytest_590_606_0","roomId":607,"createdAt":"2022-07-27T07:52:04.720+00:00","modifiedAt":"2022-07-27T07:52:04.720+00:00"}
-// ,{"tId":590,"userId":122522,"roomName":"ludofiesttourneytest_590_606_0","roomId":607,"createdAt":"2022-07-27T07:52:04.720+00:00","modifiedAt":"2022-07-27T07:52:04.720+00:00"}
-// ,{"tId":590,"userId":387551,"roomName":"ludofiesttourneytest_590_606_0","roomId":607,"createdAt":"2022-07-27T07:52:04.720+00:00","modifiedAt":"2022-07-27T07:52:04.720+00:00"}
-// ,{"tId":590,"userId":747103,"roomName":"ludofiesttourneytest_590_606_1","roomId":611,"createdAt":"2022-07-27T07:52:04.720+00:00","modifiedAt":"2022-07-27T07:52:04.720+00:00"}
-// ,{"tId":590,"userId":782093,"roomName":"ludofiesttourneytest_590_606_1","roomId":611,"createdAt":"2022-07-27T07:52:04.720+00:00","modifiedAt":"2022-07-27T07:52:04.720+00:00"}]

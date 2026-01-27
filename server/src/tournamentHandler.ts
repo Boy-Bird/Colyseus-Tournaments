@@ -166,6 +166,93 @@ export class tournamentSingletonClass {
       // console.error('~> data:', err.data);
     }
   }
+  public async createRoomsForLobbyClients(lobbyClients: any[], t_id: string, tournamentStartTime: Date): Promise<void> {
+    console.log("[TournamentHandler] Creating rooms for lobby clients:", lobbyClients.length);
+    
+    const round = 1;
+    this.setRound(t_id, round);
+    
+    const roomNameString = t_id + "_" + round;
+    const playerPerRoom = 2;
+    const minPlayerPerRoom = 2;
+    
+    // Calculate room distribution
+    const totalPlayers = lobbyClients.length;
+    let totalRooms = Math.floor(totalPlayers / playerPerRoom);
+    let extraPlayer = totalPlayers % playerPerRoom;
+    const rooms: number[] = [];
+    
+    console.log(`[TournamentHandler] Total players: ${totalPlayers}, Total rooms: ${totalRooms}, Extra: ${extraPlayer}`);
+    
+    // Handle extra players
+    if (extraPlayer < minPlayerPerRoom && totalRooms > 0 && extraPlayer > 0) {
+      totalRooms--;
+      extraPlayer = extraPlayer + playerPerRoom;
+      if (extraPlayer % 2 === 1) {
+        extraPlayer = Math.floor(extraPlayer / 2);
+        rooms.push(extraPlayer + 1);
+        rooms.push(extraPlayer);
+      } else {
+        extraPlayer = Math.floor(extraPlayer / 2);
+        rooms.push(extraPlayer);
+        rooms.push(extraPlayer);
+      }
+      extraPlayer = 0;
+    }
+    
+    if (extraPlayer > 0) {
+      rooms.push(extraPlayer);
+    }
+    
+    for (let i = 0; i < totalRooms; i++) {
+      rooms.push(playerPerRoom);
+    }
+    
+    // Create rooms and assign players
+    let countRoom = 0;
+    let countPlayer = 0;
+    const roomsCreated: any[] = [];
+    const lastRound = rooms.length === 1;
+    
+    for (const playersInRoom of rooms) {
+      const roomId = roomNameString + "_" + countRoom + "_";
+      
+      // Assign players to this room
+      for (let k = 0; k < playersInRoom; k++) {
+        if (countPlayer < lobbyClients.length) {
+          roomsCreated.push({
+            roomID: roomId,
+            userID: lobbyClients[countPlayer].userId,
+            t_id: t_id,
+            active: false,
+          });
+          countPlayer++;
+        }
+      }
+      
+      // Create the actual Colyseus room
+      try {
+        const createdRoom = await matchMaker.createRoom("part1_room", {
+          roomId: roomId,
+          playerCount: playersInRoom,
+          tournamentStartTime: tournamentStartTime,
+          t_id: t_id,
+          lastRound: lastRound,
+        });
+        
+        console.log(`[TournamentHandler] Room created: ${roomId} -> ${createdRoom.roomId}`);
+        this.addGameRoomData(roomId, [createdRoom, false, null]);
+      } catch (error) {
+        console.error(`[TournamentHandler] Failed to create room ${roomId}:`, error);
+      }
+      
+      countRoom++;
+    }
+    
+    console.log("[TournamentHandler] Rooms created:", roomsCreated);
+    this._roomsCreatedForTournament.set(roomNameString + "_", roomsCreated);
+  }
+
   public arrangeRoom(value: any, t_id: string, tournamentStartTime: any): void {
     console.log("arranging room of ", t_id, tournamentStartTime);
     var round = this.getRound(t_id);

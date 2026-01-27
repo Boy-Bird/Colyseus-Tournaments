@@ -87,7 +87,13 @@ export class SceneSelector extends Phaser.Scene {
   runScene(key: string) {
     const userId = this.usernameInput?.value || "Anonymous";
     this.cleanupInput();
-    this.scene.start(key, { userId });
+    
+    // For part1, go to lobby first
+    if (key === "part1") {
+      this.scene.start("lobby", { userId });
+    } else {
+      this.scene.start(key, { userId });
+    }
     this.scene.stop("selector");
   }
 
@@ -98,8 +104,5 @@ export class SceneSelector extends Phaser.Scene {
     }
   }
 
-  destroy() {
-    this.cleanupInput();
-    super.destroy();
-  }
+
 }

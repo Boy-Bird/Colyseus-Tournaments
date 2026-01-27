@@ -10,6 +10,7 @@ export class Player extends Schema {
 export class MyRoomState extends Schema {
   @type("number") mapWidth: number;
   @type("number") mapHeight: number;
+  @type("string") winner: string = "";
   @type({ map: Player }) players = new MapSchema<Player>();
 }
 
@@ -46,6 +47,52 @@ export class Part1Room extends Room {
         player.y += velocity;
       }
     });
+
+    // handle winner selection with "w" key
+    this.onMessage("selectWinner", (client, message) => {
+      if (message.key === "w") {
+        this.selectRandomWinner();
+      }
+    });
+  }
+
+  selectRandomWinner() {
+    const playerIds = Array.from(this.state.players.keys());
+    
+    if (playerIds.length === 0) {
+      console.log("No players in room to select winner");
+      return;
+    }
+
+    // Select random winner
+    const randomIndex = Math.floor(Math.random() * playerIds.length);
+    const winnerId = playerIds[randomIndex];
+    const winnerPlayer = this.state.players.get(winnerId);
+    
+    // Update state with winner
+    this.state.winner = winnerPlayer.name;
+    
+    console.log(`Winner selected: ${winnerPlayer.name} (${winnerId})`);
+    
+    // Send winner message to all clients
+    this.broadcast("winner", {
+      winnerId: winnerId,
+      winnerName: winnerPlayer.name,
+      message: `🎉 ${winnerPlayer.name} wins Part 1! 🎉`
+    });
+
+    // Send game end message to all clients after a short delay
+    setTimeout(() => {
+      this.broadcast("gameEnd", {
+        winnerName: winnerPlayer.name
+      });
+      
+      // Dispose the room after clients have time to process the game end
+      setTimeout(() => {
+        console.log(`Disposing Part1Room ${this.roomId} after winner selection`);
+        this.disconnect();
+      }, 2000); // 2 second delay to allow clients to transition
+    }, 3000); // 3 second delay to show winner message
   }
 
   onJoin(client: Client, options: any) {

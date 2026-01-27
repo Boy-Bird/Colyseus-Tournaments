@@ -34,8 +34,12 @@ export class Part1Scene extends Phaser.Scene {
     super({ key: "part1" });
   }
 
-  init(data: { userId?: string }) {
+  init(data: { userId?: string; room?: Room<MyRoomState> }) {
     this.userId = data.userId || "Anonymous";
+    if (data.room) {
+      this.room = data.room;
+      this.isConnectedToGameRoom = true;
+    }
     console.log("in part1", data);
   }
 
@@ -43,16 +47,82 @@ export class Part1Scene extends Phaser.Scene {
     this.cursorKeys = this.input.keyboard.createCursorKeys();
     this.debugFPS = this.add.text(4, 4, "", { color: "#ff0000" });
 
-    // connect with the room
-    await this.connect();
+    // Add 'W' key for winner selection
+    const wKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W);
+    wKey.on('down', () => {
+      if (this.room && this.isConnectedToGameRoom) {
+        this.room.send("selectWinner", { key: "w" });
+      }
+    });
 
-    // this.cameras.main.startFollow(this.ship, true, 0.2, 0.2);
-    // this.cameras.main.setZoom(1);
+    // If we already have a room from lobby, set it up directly
+    if (this.room && this.isConnectedToGameRoom) {
+      this.setupRoomCallbacks();
+      
+      // Handle room disconnection
+      this.room.onLeave((code) => {
+        console.log("Left room with code:", code);
+        this.isConnectedToGameRoom = false;
+      });
+
+      this.room.onError((code, message) => {
+        console.error("Room error:", code, message);
+        this.isConnectedToGameRoom = false;
+      });
+    } else {
+      // Fallback to old connection method if no room provided
+      await this.connect();
+    }
+
     this.cameras.main.setBounds(0, 0, 800, 600);
+
+    // Add instructions text
+    this.add.text(10, 30, "Press 'W' to select a random winner!", {
+      fontSize: '16px',
+      color: '#ffffff',
+      backgroundColor: '#000000',
+      padding: { x: 10, y: 5 }
+    });
   }
 
   setupRoomCallbacks() {
     const $ = getStateCallbacks(this.room);
+
+    // Handle winner announcement
+    this.room.onMessage("winner", (message) => {
+      console.log("Winner announced:", message);
+      
+      // Display winner message on screen
+      const winnerText = this.add.text(400, 300, message.message, {
+        fontSize: '32px',
+        color: '#ffff00',
+        backgroundColor: '#000000',
+        padding: { x: 20, y: 10 }
+      }).setOrigin(0.5);
+
+      // Make the text fade out after 5 seconds
+      this.tweens.add({
+        targets: winnerText,
+        alpha: 0,
+        duration: 5000,
+        onComplete: () => {
+          winnerText.destroy();
+        }
+      });
+    });
+
+    // Handle game end - transition to GameEndScene
+    this.room.onMessage("gameEnd", (message) => {
+      console.log("Game ended, transitioning to GameEndScene:", message);
+      
+      // Leave the room
+      if (this.room) {
+        this.room.leave();
+      }
+      
+      // Transition to GameEndScene with winner name
+      this.scene.start("gameEnd", { winnerName: message.winnerName });
+    });
 
     $(this.room.state).players.onAdd((player, sessionId) => {
       const entity = this.physics.add.image(player.x, player.y, "ship_0001");
