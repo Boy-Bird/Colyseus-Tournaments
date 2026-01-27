@@ -4,6 +4,7 @@ import { Schema, type, MapSchema } from "@colyseus/schema";
 export class Player extends Schema {
   @type("number") x: number;
   @type("number") y: number;
+  @type("string") name: string;
 }
 
 export class MyRoomState extends Schema {
@@ -15,7 +16,15 @@ export class MyRoomState extends Schema {
 export class Part1Room extends Room {
   state = new MyRoomState();
 
-  onCreate (options: any) {
+  onCreate(options: any) {
+    console.log("Part1Room created!", options, this.roomId);
+
+    // If a specific roomId is provided, use it
+    if (options.roomId) {
+      this.roomId = options.roomId;
+      console.log("Using custom roomId:", this.roomId);
+    }
+
     // set map dimensions
     this.state.mapWidth = 800;
     this.state.mapHeight = 600;
@@ -27,33 +36,30 @@ export class Part1Room extends Room {
 
       if (input.left) {
         player.x -= velocity;
-
       } else if (input.right) {
         player.x += velocity;
       }
 
       if (input.up) {
         player.y -= velocity;
-
       } else if (input.down) {
         player.y += velocity;
       }
-
     });
   }
 
-  onJoin (client: Client, options: any) {
-    console.log(client.sessionId, "joined!");
+  onJoin(client: Client, options: any) {
+    console.log(client.sessionId, "joined!", options, this.roomId);
 
     // create player at random position.
     const player = new Player();
     player.x = Math.random() * this.state.mapWidth;
     player.y = Math.random() * this.state.mapHeight;
-
+    player.name = options.userName || options.userId || client.sessionId;
     this.state.players.set(client.sessionId, player);
   }
 
-  onLeave (client: Client, consented: boolean) {
+  onLeave(client: Client, consented: boolean) {
     console.log(client.sessionId, "left!");
     this.state.players.delete(client.sessionId);
   }
@@ -61,5 +67,4 @@ export class Part1Room extends Room {
   onDispose() {
     console.log("room", this.roomId, "disposing...");
   }
-
 }

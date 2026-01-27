@@ -34,6 +34,7 @@
     "@colyseus/monitor": "^0.16.0",
     "@colyseus/playground": "^0.16.0",
     "@colyseus/tools": "^0.16.0",
+    "axios": "^1.13.3",
     "colyseus": "^0.16.0",
     "cors": "^2.8.5",
     "express": "^4.16.4"

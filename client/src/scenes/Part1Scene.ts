@@ -15,98 +15,137 @@ import { BACKEND_URL } from "../backend";
 import type { MyRoomState } from "../../../server/src/rooms/Part1Room";
 
 export class Part1Scene extends Phaser.Scene {
-    room: Room<MyRoomState>;
-    playerEntities: { [sessionId: string]: Phaser.Types.Physics.Arcade.ImageWithDynamicBody } = {};
+  room: Room<MyRoomState>;
+  playerEntities: { [sessionId: string]: any } = {};
 
-    debugFPS: Phaser.GameObjects.Text;
+  debugFPS: Phaser.GameObjects.Text;
+  userId: string;
+  cursorKeys: Phaser.Types.Input.Keyboard.CursorKeys;
 
-    cursorKeys: Phaser.Types.Input.Keyboard.CursorKeys;
+  inputPayload = {
+    left: false,
+    right: false,
+    up: false,
+    down: false,
+  };
 
-    inputPayload = {
-        left: false,
-        right: false,
-        up: false,
-        down: false,
-    };
+  constructor() {
+    super({ key: "part1" });
+  }
 
-    constructor() {
-        super({ key: "part1" });
-    }
+  init(data: { userId?: string }) {
+    this.userId = data.userId || "Anonymous";
+    console.log("in part1", data);
+  }
 
-    async create() {
-        this.cursorKeys = this.input.keyboard.createCursorKeys();
-        this.debugFPS = this.add.text(4, 4, "", { color: "#ff0000", });
+  async create() {
+    this.cursorKeys = this.input.keyboard.createCursorKeys();
+    this.debugFPS = this.add.text(4, 4, "", { color: "#ff0000" });
 
-        // connect with the room
-        await this.connect();
+    // connect with the room
+    await this.connect();
 
-        const $ = getStateCallbacks(this.room);
+    // this.cameras.main.startFollow(this.ship, true, 0.2, 0.2);
+    // this.cameras.main.setZoom(1);
+    this.cameras.main.setBounds(0, 0, 800, 600);
+  }
 
-        $(this.room.state).players.onAdd((player, sessionId) => {
-            const entity = this.physics.add.image(player.x, player.y, 'ship_0001');
-            this.playerEntities[sessionId] = entity;
+  setupRoomCallbacks() {
+    const $ = getStateCallbacks(this.room);
 
-            // listening for server updates
-            $(player).onChange(() => {
-                //
-                // update local position immediately
-                // (WE WILL CHANGE THIS ON PART 2)
-                //
-                entity.x = player.x;
-                entity.y = player.y;
-            });
-        });
+    $(this.room.state).players.onAdd((player, sessionId) => {
+      const entity = this.physics.add.image(player.x, player.y, "ship_0001");
+      const userName = this.add.text(player.x, player.y + 100, `${player.name}`).setOrigin(0.5);
 
-        // remove local reference when entity is removed from the server
-        $(this.room.state).players.onRemove((player, sessionId) => {
-            const entity = this.playerEntities[sessionId];
-            if (entity) {
-                entity.destroy();
-                delete this.playerEntities[sessionId]
-            }
-        });
+      this.playerEntities[sessionId] = { entitly: entity, userName: userName };
 
-        // this.cameras.main.startFollow(this.ship, true, 0.2, 0.2);
-        // this.cameras.main.setZoom(1);
-        this.cameras.main.setBounds(0, 0, 800, 600);
-    }
+      // listening for server updates
+      $(player).onChange(() => {
+        //
+        // update local position immediately
+        // (WE WILL CHANGE THIS ON PART 2)
+        //
+        entity.x = player.x;
+        entity.y = player.y;
+        userName.x = player.x;
+        userName.y = player.y + 50;
+      });
+    });
 
-    async connect() {
-        // add connection status text
-        const connectionStatusText = this.add
-            .text(0, 0, "Trying to connect with the server...")
-            .setStyle({ color: "#ff0000" })
-            .setPadding(4)
+    // remove local reference when entity is removed from the server
+    $(this.room.state).players.onRemove((player, sessionId) => {
+      const entity = this.playerEntities[sessionId].entity;
+      const userName = this.playerEntities[sessionId].userName;
+      if (entity) {
+        entity.destroy();
+        delete this.playerEntities[sessionId];
+      }
+      if (userName) {
+        userName.destroy();
+      }
+    });
+  }
 
-        const client = new Client(BACKEND_URL);
+  async connect() {
+    // add connection status text
+    const connectionStatusText = this.add
+      .text(0, 0, "Trying to connect with the server...")
+      .setStyle({ color: "#ff0000" })
+      .setPadding(4);
+
+    const client = new Client(BACKEND_URL);
+
+    try {
+      this.room = await client.joinOrCreate("tournamentLobby", { userId: this.userId, t_id: "WM26" });
+
+      // Listen for room assignment from tournament lobby
+      this.room.onMessage("waitingForPlayers", async (message) => {
+        console.log("Received room assignment:", message);
+
+        // Update connection status
+        connectionStatusText.text = "Joining tournament room...";
 
         try {
-            this.room = await client.joinOrCreate("part1_room", {});
+          // Leave the lobby room
+          await this.room.leave();
 
-            // connection successful!
-            connectionStatusText.destroy();
+          // Join the assigned tournament room by its actual Colyseus room ID
+          this.room = await client.joinById(message.roomId, {
+            userName: this.userId,
+          });
 
-        } catch (e) {
-            // couldn't connect
-            connectionStatusText.text = "Could not connect with the server.";
+          console.log("Successfully joined tournament room:", message.roomId);
+          connectionStatusText.destroy();
+
+          // Setup room callbacks for the tournament room
+          this.setupRoomCallbacks();
+        } catch (error) {
+          console.error("Failed to join tournament room:", error);
+          connectionStatusText.text = "Failed to join tournament room.";
         }
+      });
 
+      // connection successful!
+      connectionStatusText.text = "Connected to lobby, waiting for room assignment...";
+    } catch (e) {
+      // couldn't connect
+      connectionStatusText.text = "Could not connect with the server.";
+    }
+  }
+
+  update(time: number, delta: number): void {
+    // skip loop if not connected with room yet.
+    if (!this.room) {
+      return;
     }
 
-    update(time: number, delta: number): void {
-        // skip loop if not connected with room yet.
-        if (!this.room) {
-            return;
-        }
+    // send input to the server
+    this.inputPayload.left = this.cursorKeys.left.isDown;
+    this.inputPayload.right = this.cursorKeys.right.isDown;
+    this.inputPayload.up = this.cursorKeys.up.isDown;
+    this.inputPayload.down = this.cursorKeys.down.isDown;
+    // this.room.send(0, this.inputPayload);
 
-        // send input to the server
-        this.inputPayload.left = this.cursorKeys.left.isDown;
-        this.inputPayload.right = this.cursorKeys.right.isDown;
-        this.inputPayload.up = this.cursorKeys.up.isDown;
-        this.inputPayload.down = this.cursorKeys.down.isDown;
-        this.room.send(0, this.inputPayload);
-
-        this.debugFPS.text = `Frame rate: ${this.game.loop.actualFps}`;
-    }
-
+    this.debugFPS.text = `Frame rate: ${this.game.loop.actualFps}`;
+  }
 }

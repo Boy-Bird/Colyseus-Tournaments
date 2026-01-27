@@ -44,18 +44,18 @@ export class tournamentSingletonClass {
     this.lobbys.set(key + "_", value);
     console.log("Lobby room saved successfully key-> ", key);
     console.log("lobby map:");
-    this.printLobby();
+    this.printMap(this.lobbys);
   }
 
-  public printLobby(){
-    for(const [key, roomId] of this.lobbys.entries()){
-      console.log(`${key} - ${roomId.roomId}`)
+  public printMap(mp: Map<any, any>): void {
+    for (const [key, roomId] of mp.entries()) {
+      console.log(`${key} - ${roomId.roomId}`);
     }
   }
 
   public checkIfRoomCreated(key: string): boolean {
-    console.log("_rooms ceated for tournaments")
-    for(const [keyRoom, value] of this._roomsCreatedForTournament){
+    console.log("_rooms ceated for tournaments");
+    for (const [keyRoom, value] of this._roomsCreatedForTournament) {
       console.log("key", keyRoom, ": ", value);
     }
     for (const [keyOfRooms, value] of this._roomsCreatedForTournament) {
@@ -251,13 +251,23 @@ export class tournamentSingletonClass {
           countPlayer++;
         }
         countRoom = countRoom + 1;
-        matchMaker.createRoom("tournamentGameRoom", {
-          roomId: room,
-          playerCount: j,
-          tournamentStartTime: tournamentStartTime,
-          t_id: t_id,
-          lastRound: lastRound,
-        });
+        matchMaker
+          .createRoom("part1_room", {
+            roomId: room,
+            playerCount: j,
+            tournamentStartTime: tournamentStartTime,
+            t_id: t_id,
+            lastRound: lastRound,
+          })
+          .then((createdRoom) => {
+            console.log(`[TournamentHandler] Room created: ${room} -> ${createdRoom.roomId}`);
+            // Store the mapping between custom roomId and actual Colyseus roomId
+            this.addGameRoomData(room, [createdRoom, false, null]);
+            console.log(`[TournamentHandler] Stored room mapping: ${room} -> ${createdRoom.roomId}`);
+          })
+          .catch((error) => {
+            console.error(`[TournamentHandler] Failed to create room ${room}:`, error);
+          });
       }
       console.log("roomsCreated -> ", roomsCreated);
       // if (!lastRound) this.timerForGameStartLobby(t_id, round, countRoom);
@@ -371,33 +381,55 @@ export class tournamentSingletonClass {
   }
 
   public getRoomDataFirstRound(userId: string, roomKey: string): any {
-    var roomId: string = "";
+    var customRoomId: string = "";
+    var actualRoomId: string = "";
     let playerCount: number = 0;
     console.log("[handler] getroomData", userId, roomKey);
+
+    // First, find the custom roomId for this user
     for (const [key, value] of this._roomsCreatedForTournament) {
       console.log(key + " = " + JSON.stringify(value));
       if (key.startsWith(roomKey + "_")) {
         for (let i = 0; i < value.length; i++) {
-          console.log(value[i].userID + " = " + userId);
+          // console.log(value[i].userID + " = " + userId);
           if (value[i].userID == userId) {
-            roomId = value[i].roomID;
+            customRoomId = value[i].roomID;
+            break;
           }
         }
       }
     }
+
+    // Then, get the actual Colyseus room ID from the rooms map
+    if (customRoomId && this.rooms.has(customRoomId)) {
+      const roomData = this.rooms.get(customRoomId);
+      console.log(`[TournamentHandler] Found room data for ${customRoomId}:`, roomData);
+      if (roomData && roomData[0]) {
+        actualRoomId = roomData[0].roomId;
+        console.log(`[TournamentHandler] Actual room ID: ${actualRoomId}`);
+      }
+    } else {
+      console.log(
+        `[TournamentHandler] No room data found for ${customRoomId}. Available rooms:`,
+        Array.from(this.rooms.keys()),
+      );
+    }
+
+    // Count players in the same room
     for (const [key, value] of this._roomsCreatedForTournament) {
-      console.log(key + " = " +  JSON.stringify(value));
+      console.log(key + " = " + JSON.stringify(value));
       if (key.startsWith(roomKey + "_")) {
         for (let i = 0; i < value.length; i++) {
-          console.log(value[i].roomID + " = " + roomId);
-          if (value[i].roomID == roomId) {
+          // console.log(value[i].roomID + " = " + customRoomId);
+          if (value[i].roomID == customRoomId) {
             playerCount++;
           }
         }
       }
     }
+
     let info = {
-      roomId: roomId,
+      roomId: actualRoomId || customRoomId, // Use actual room ID if available, fallback to custom
       playerCount: playerCount,
     };
     console.log(" room ID & playerCountin room -> ", info);

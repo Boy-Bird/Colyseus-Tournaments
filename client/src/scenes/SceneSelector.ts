@@ -10,7 +10,6 @@ export class SceneSelector extends Phaser.Scene {
 
   private usernameInput: any;
 
-
   constructor() {
     super({ key: "selector", active: true });
   }
@@ -18,10 +17,10 @@ export class SceneSelector extends Phaser.Scene {
   preload() {
     // update menu background color
     this.cameras.main.setBackgroundColor(0x000000);
-    
+
     // preload demo assets
-    // this.load.image('ship_0001', 'assets/ship_0001.png');
-    this.load.image("ship_0001", "https://cdn.glitch.global/3e033dcd-d5be-4db4-99e8-086ae90969ec/ship_0001.png");
+    this.load.image("ship_0001", "assets/ship_0001.png");
+    // this.load.image("ship_0001", "https://cdn.glitch.global/3e033dcd-d5be-4db4-99e8-086ae90969ec/ship_0001.png");
   }
 
   create() {
@@ -53,10 +52,10 @@ export class SceneSelector extends Phaser.Scene {
     }
 
     // Add username input label
-    this.add.text(120, 30, "Enter Username:", { 
-      color: "#ffffff", 
-      fontSize: "24px", 
-      fontFamily: "Arial" 
+    this.add.text(120, 30, "Enter Username:", {
+      color: "#ffffff",
+      fontSize: "24px",
+      fontFamily: "Arial",
     });
 
     // Create a simple input field using DOM element
@@ -65,22 +64,22 @@ export class SceneSelector extends Phaser.Scene {
 
   createUsernameInput() {
     // Create DOM input element
-    const input = document.createElement('input');
-    input.type = 'text';
-    input.placeholder = 'Enter your username';
-    input.style.position = 'absolute';
-    input.style.left = '120px';
-    input.style.top = '170px';
-    input.style.width = '540px';
-    input.style.height = '40px';
-    input.style.fontSize = '18px';
-    input.style.padding = '10px';
-    input.style.border = '2px solid #CD853F';
-    input.style.borderRadius = '8px';
-    input.style.backgroundColor = '#FFF8E7';
-    input.style.color = '#5C3317';
-    input.id = 'usernameInput';
-    
+    const input = document.createElement("input");
+    input.type = "text";
+    input.placeholder = "Enter your username";
+    input.style.position = "absolute";
+    input.style.left = "120px";
+    input.style.top = "170px";
+    input.style.width = "540px";
+    input.style.height = "40px";
+    input.style.fontSize = "18px";
+    input.style.padding = "10px";
+    input.style.border = "2px solid #CD853F";
+    input.style.borderRadius = "8px";
+    input.style.backgroundColor = "#FFF8E7";
+    input.style.color = "#5C3317";
+    input.id = "usernameInput";
+
     document.body.appendChild(input);
     this.usernameInput = input;
   }

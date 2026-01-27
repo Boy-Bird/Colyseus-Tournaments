@@ -11,6 +11,7 @@ import { tournamentSingletonClass } from "../tournamentHandler";
 const schema = require("@colyseus/schema");
 import fs from "fs";
 import path from "path";
+import axios from "axios";
 const { defineTypes, Schema } = schema;
 
 // export class Player extends Schema {
@@ -108,7 +109,8 @@ export class TournamentLobbyRoom extends Room {
   /**
    * name of the room to create
    */
-  roomToCreate = "tournamentGameRoom";
+  // roomToCreate = "tournamentGameRoom";
+  roomToCreate = "part1_room";
 
   /**
    * coin and group cache per-player
@@ -131,6 +133,7 @@ export class TournamentLobbyRoom extends Room {
   tournamentStartTime: any;
   //roomCreated = [];
   round: number = 1;
+
   onCreate(options: any) {
     console.log("Lobby created", options);
     this.tournamentHandler = tournamentSingletonClass.getInstance();
@@ -197,63 +200,70 @@ export class TournamentLobbyRoom extends Room {
   //   }
   // }
   async onJoin(client: Client, options: any) {
+    console.log("[LobbyRoom]options", options);
     console.log("client joined", client.sessionId, options);
-    try{
+    try {
       var arrangeRoomCreated = this.tournamentHandler.checkIfRoomCreated(options.t_id + "_");
-      if(arrangeRoomCreated){
+      if (arrangeRoomCreated) {
         let dataString = {
           tId: options.t_id,
-        }
+        };
         this.tournamentStartTime = new Date();
-        // Get registered user from db. 
-        // Here, its a json file. 
-        const userData = this.loadRegisteredPlayers();
-        // console.log("userData", userData);
+        // Get registered user from db.
+        let finalUrl = "http://localhost:3000/registrations/" + options.t_id;
+        // Using axios to fetch data from server.
+        const response = await axios.get(finalUrl);
+        const userData = response.data;
+        // Here, its a json file.
+        // const userData = this.loadRegisteredPlayers();
+        console.log("userData", userData);
 
         this.tournamentHandler.arrangeRoom(userData, options.t_id, this.tournamentStartTime);
 
-        let roomtojoin = this.tournamentHandler.getRoomDataFirstRound(
-          options.userId, 
-          options.t_id + "_" + this.round,
-        )
-
-        console.log("[LobbyRoom] roomToJoin -> ", roomtojoin);
-        client.send("waitingForPlayers", {
-          sessionId: client.sessionId, 
-          roomId: roomtojoin.roomId,
-        })
-      }
-      else {
-        console.log('fetch room');
-        this.round = 1;
-         let roomtojoin = this.tournamentHandler.getRoomDataFirstRound(
+        // Add a small delay to ensure rooms are created and stored
+        setTimeout(() => {
+          let roomtojoin = this.tournamentHandler.getRoomDataFirstRound(
             options.userId,
             options.t_id + "_" + this.round,
           );
-          console.log("[GameLobby] sending waitingForPlayers evenet")
+
+          console.log("[LobbyRoom] roomToJoin -> ", roomtojoin);
+          client.send("waitingForPlayers", {
+            sessionId: client.sessionId,
+            roomId: roomtojoin.roomId,
+          });
+        }, 1000); // 1 second delay
+      } else {
+        console.log("fetch room");
+        this.round = 1;
+
+        // Add a small delay to ensure rooms are available
+        setTimeout(() => {
+          let roomtojoin = this.tournamentHandler.getRoomDataFirstRound(
+            options.userId,
+            options.t_id + "_" + this.round,
+          );
+          console.log("[GameLobby] sending waitingForPlayers evenet");
           client.send("waitingForPlayers", {
             sessionId: client.id,
             roomId: roomtojoin.roomId,
           });
+        }, 1000); // 1 second delay
       }
-    }
-    catch(e){
-
-    }
+    } catch (e) {}
   }
 
   loadRegisteredPlayers() {
     const data = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "players.json"), "utf8"));
-    
+
     this.registeredPlayers = Object.entries(data).map(([userId, playerData]: [string, any]) => ({
       userId,
-      ...playerData
+      ...playerData,
     }));
 
     console.log(`[HANDLER] Loaded ${this.registeredPlayers.length} registered players`);
     return this.registeredPlayers;
   }
-
 
   onLeave(client: Client) {}
 
